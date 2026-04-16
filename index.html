@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📅 To-Do List Harian | Auto Reset</title>
+    <link rel="stylesheet" href="style.css">
+    
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <span>🌱</span>
+        <h1>Rutinitas Harian</h1>
+        <div class="date-badge" id="dateDisplay"></div>
+    </div>
+
+    <!-- Info Reset Harian -->
+    <div class="info-note">
+        <span>🔄</span> Status centang akan otomatis reset setiap hari. Daftar tugas tetap tersimpan.
+    </div>
+
+    <div class="stats">
+        <p>📋 Progress Hari Ini</p>
+        <span class="count" id="taskCount">0</span>
+    </div>
+
+    <div class="input-section">
+        <input type="text" id="taskInput" placeholder="Tambah rutinitas baru..." autocomplete="off" />
+        <button id="addBtn"><span>➕</span> Tambah</button>
+    </div>
+
+    <div class="task-list-container">
+        <ul class="task-list" id="taskList"></ul>
+    </div>
+
+    <div class="footer">
+        <button class="action-btn" id="filterAllBtn">📌 Semua</button>
+        <button class="action-btn" id="filterActiveBtn">🔄 Aktif</button>
+        <button class="action-btn" id="filterCompletedBtn">✅ Selesai</button>
+        <button class="action-btn clear-btn" id="clearCompletedBtn">🗑️ Hapus Selesai</button>
+    </div>
+
+    <!-- Tombol untuk membuka History -->
+<button id="historyBtn" style="
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    width: 55px;
+    height: 55px;
+    border-radius: 30px;
+    background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
+    border: none;
+    color: white;
+    font-size: 24px;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(139, 92, 246, 0.4);
+    border: 1px solid rgba(255,255,255,0.1);
+    transition: all 0.2s;
+    z-index: 999;
+">📊</button>
+
+<!-- Modal History -->
+<div id="historyModal" style="
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0,0,0,0.8);
+    backdrop-filter: blur(8px);
+    z-index: 1000;
+    justify-content: center;
+    align-items: center;
+">
+    <div style="
+        background: rgba(20, 20, 30, 0.95);
+        backdrop-filter: blur(20px);
+        width: 90%;
+        max-width: 450px;
+        max-height: 70vh;
+        border-radius: 28px;
+        padding: 28px;
+        border: 1px solid rgba(255,255,255,0.08);
+        box-shadow: 0 30px 60px rgba(0,0,0,0.5);
+    ">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+            <h2 style="color: #e0e0f0; font-size: 1.5rem; font-weight: 600;">📅 Riwayat Harian</h2>
+            <button id="closeHistoryBtn" style="
+                background: none;
+                border: none;
+                color: #808090;
+                font-size: 28px;
+                cursor: pointer;
+                padding: 0 8px;
+                transition: color 0.2s;
+            ">×</button>
+        </div>
+        
+        <div id="historyList" style="
+            max-height: 400px;
+            overflow-y: auto;
+            padding-right: 6px;
+        ">
+            <!-- History items akan dimuat di sini -->
+        </div>
+        
+        <div style="margin-top: 20px; display: flex; gap: 10px;">
+            <button id="clearHistoryBtn" style="
+                background: rgba(239, 68, 68, 0.15);
+                border: 1px solid rgba(239, 68, 68, 0.2);
+                color: #f87171;
+                padding: 10px 16px;
+                border-radius: 40px;
+                font-size: 0.85rem;
+                cursor: pointer;
+                flex: 1;
+                transition: all 0.2s;
+            ">🗑️ Hapus Semua Riwayat</button>
+            <button id="exportHistoryBtn" style="
+                background: rgba(139, 92, 246, 0.15);
+                border: 1px solid rgba(139, 92, 246, 0.2);
+                color: #a78bfa;
+                padding: 10px 16px;
+                border-radius: 40px;
+                font-size: 0.85rem;
+                cursor: pointer;
+                flex: 1;
+                transition: all 0.2s;
+            ">📤 Export CSV</button>
+        </div>
+    </div>
+</div>
+</div>
+
+<script>
+    (function(){
+        "use strict";
+
+        // ==========================================
+        // STATE & KONFIGURASI RESET HARIAN
+        // ==========================================
+        let tasks = [];
+        let currentFilter = 'all';
+
+        const STORAGE_KEY = 'dailyTodoApp';
+        const LAST_DATE_KEY = 'lastTodoDate';
+        const HISTORY_KEY = 'dailyTodoHistory';
+        // ==========================================
+        // DOM ELEMENTS
+        // ==========================================
+        const taskInput = document.getElementById('taskInput');
+        const addBtn = document.getElementById('addBtn');
+        const taskList = document.getElementById('taskList');
+        const taskCountSpan = document.getElementById('taskCount');
+        const dateDisplay = document.getElementById('dateDisplay');
+        const filterAllBtn = document.getElementById('filterAllBtn');
+        const filterActiveBtn = document.getElementById('filterActiveBtn');
+        const filterCompletedBtn = document.getElementById('filterCompletedBtn');
+        const clearCompletedBtn = document.getElementById('clearCompletedBtn');
+
+        // ==========================================
+// HISTORY MODAL EVENT LISTENERS
+// ==========================================
+const historyBtn = document.getElementById('historyBtn');
+const historyModal = document.getElementById('historyModal');
+const closeHistoryBtn = document.getElementById('closeHistoryBtn');
+const clearHistoryBtn = document.getElementById('clearHistoryBtn');
+const exportHistoryBtn = document.getElementById('exportHistoryBtn');
+
+// Buka modal
+historyBtn.addEventListener('click', () => {
+    renderHistoryModal();
+    historyModal.style.display = 'flex';
+});
+
+// Tutup modal
+closeHistoryBtn.addEventListener('click', () => {
+    historyModal.style.display = 'none';
+});
+
+// Tutup modal saat klik di luar
+historyModal.addEventListener('click', (e) => {
+    if (e.target === historyModal) {
+        historyModal.style.display = 'none';
+    }
+});
+
+// Clear history
+clearHistoryBtn.addEventListener('click', () => {
+    if (confirm('Hapus semua riwayat? Data yang sudah dihapus tidak bisa dikembalikan.')) {
+        localStorage.removeItem(HISTORY_KEY);
+        renderHistoryModal();
+        alert('Riwayat berhasil dihapus.');
+    }
+});
+
+// Export CSV
+exportHistoryBtn.addEventListener('click', exportHistoryToCSV);
+        // ==========================================
+        // FUNGSI UTAMA: CEK & RESET HARIAN
+        // ==========================================
+        function checkAndPerformDailyReset() {
+    const today = new Date().toLocaleDateString('id-ID', { 
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' 
+    });
+    dateDisplay.textContent = today;
+
+    const todayDateString = new Date().toDateString();
+    const lastSavedDate = localStorage.getItem(LAST_DATE_KEY);
+
+    if (!lastSavedDate || lastSavedDate !== todayDateString) {
+        // 🔥 TAMBAHKAN BARIS INI: Simpan progress kemarin sebelum direset
+        if (lastSavedDate) {
+            saveTodayProgressToHistory();
+        }
+        
+        console.log('🧹 Hari baru terdeteksi! Mereset status centang...');
+        
+        if (tasks.length > 0) {
+            tasks.forEach(task => {
+                task.completed = false;
+            });
+            saveTasksToStorage();
+        }
+        
+        localStorage.setItem(LAST_DATE_KEY, todayDateString);
+    }
+}
+
+        // ==========================================
+        // LOCAL STORAGE MANAGEMENT
+        // ==========================================
+        function loadTasksFromStorage() {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            if (stored) {
+                try {
+                    tasks = JSON.parse(stored);
+                } catch (e) {
+                    tasks = [];
+                }
+            } else {
+                // Contoh data awal jika kosong
+                tasks = [
+                    { id: Date.now() + 1, text: '🧘 Meditasi pagi 10 menit', completed: false },
+                    { id: Date.now() + 2, text: '📚 Baca buku 30 menit', completed: false },
+                    { id: Date.now() + 3, text: '💧 Minum air putih 2L', completed: false },
+                    { id: Date.now() + 4, text: '🚶 Jalan kaki 5000 langkah', completed: false }
+                ];
+                saveTasksToStorage();
+            }
+        }
+
+        function saveTasksToStorage() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+        }
+
+        // ==========================================
+        // RENDER (SAMA SEPERTI SEBELUMNYA, DENGAN FILTER)
+        // ==========================================
+        function renderTasks() {
+            // Filter
+            let filteredTasks = [];
+            if (currentFilter === 'all') filteredTasks = tasks;
+            else if (currentFilter === 'active') filteredTasks = tasks.filter(t => !t.completed);
+            else filteredTasks = tasks.filter(t => t.completed);
+
+            // Update count & progress
+            const total = tasks.length;
+            const completedCount = tasks.filter(t => t.completed).length;
+            taskCountSpan.textContent = `${completedCount}/${total}`;
+
+            // Update class active pada tombol filter
+            document.querySelectorAll('.action-btn').forEach(btn => btn.classList.remove('filter-active'));
+            if (currentFilter === 'all') filterAllBtn.classList.add('filter-active');
+            else if (currentFilter === 'active') filterActiveBtn.classList.add('filter-active');
+            else if (currentFilter === 'completed') filterCompletedBtn.classList.add('filter-active');
+
+            if (filteredTasks.length === 0) {
+                taskList.innerHTML = `<div class="empty-message">✨ ${currentFilter === 'completed' ? 'Belum ada yang selesai hari ini' : 'Tambahkan rutinitas harianmu'}</div>`;
+                return;
+            }
+
+            let html = '';
+            filteredTasks.forEach(task => {
+                const completedClass = task.completed ? 'completed' : '';
+                const checkedAttr = task.completed ? 'checked' : '';
+                const safeText = escapeHtml(task.text);
+                html += `
+                    <li class="task-item ${completedClass}" data-id="${task.id}">
+                        <input type="checkbox" class="task-checkbox" ${checkedAttr} data-id="${task.id}">
+                        <span class="task-text">${safeText}</span>
+                        <button class="delete-btn" data-id="${task.id}">✕</button>
+                    </li>
+                `;
+            });
+            taskList.innerHTML = html;
+        }
+
+        function escapeHtml(unsafe) {
+            return unsafe.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+        }
+
+        // ==========================================
+// HISTORY MANAGEMENT
+// ==========================================
+
+// Simpan progress hari ini ke history (dipanggil saat reset harian)
+function saveTodayProgressToHistory() {
+    const lastDate = localStorage.getItem(LAST_DATE_KEY);
+    if (!lastDate) return; // Belum ada history sebelumnya
+    
+    const totalTasks = tasks.length;
+    const completedTasks = tasks.filter(t => t.completed).length;
+    const percentage = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+    
+    // Format tanggal yang readable
+    const yesterday = new Date(lastDate);
+    const formattedDate = yesterday.toLocaleDateString('id-ID', { 
+        weekday: 'short', 
+        day: 'numeric', 
+        month: 'short' 
+    });
+    
+    // Ambil history yang sudah ada
+    let history = getHistoryFromStorage();
+    
+    // Cek apakah tanggal ini sudah ada di history (hindari duplikat)
+    const existingIndex = history.findIndex(h => h.dateString === lastDate);
+    const historyEntry = {
+        dateString: lastDate,
+        displayDate: formattedDate,
+        total: totalTasks,
+        completed: completedTasks,
+        percentage: percentage,
+        timestamp: new Date(lastDate).getTime()
+    };
+    
+    if (existingIndex !== -1) {
+        history[existingIndex] = historyEntry; // Update
+    } else {
+        history.push(historyEntry);
+    }
+    
+    // Sort by timestamp (terbaru di atas)
+    history.sort((a, b) => b.timestamp - a.timestamp);
+    
+    // Batasi history maksimal 30 hari
+    if (history.length > 30) {
+        history = history.slice(0, 30);
+    }
+    
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+}
+
+function getHistoryFromStorage() {
+    const stored = localStorage.getItem(HISTORY_KEY);
+    return stored ? JSON.parse(stored) : [];
+}
+
+// Render history di modal
+function renderHistoryModal() {
+    const historyList = document.getElementById('historyList');
+    const history = getHistoryFromStorage();
+    
+    if (history.length === 0) {
+        historyList.innerHTML = '<div class="history-empty">📊 Belum ada riwayat.<br>Data akan tercatat setelah ganti hari.</div>';
+        return;
+    }
+    
+    let html = '';
+    history.forEach(entry => {
+        html += `
+            <div class="history-item">
+                <span class="history-date">${entry.displayDate}</span>
+                <div class="history-stats">
+                    <span class="history-progress">${entry.completed}/${entry.total}</span>
+                    <span class="history-percentage">${entry.percentage}%</span>
+                </div>
+            </div>
+        `;
+    });
+    
+    historyList.innerHTML = html;
+}
+
+// Export history ke CSV
+function exportHistoryToCSV() {
+    const history = getHistoryFromStorage();
+    if (history.length === 0) {
+        alert('Tidak ada data untuk diexport.');
+        return;
+    }
+    
+    let csv = 'Tanggal,Total Tugas,Tugas Selesai,Persentase\n';
+    history.forEach(entry => {
+        csv += `"${entry.displayDate}",${entry.total},${entry.completed},${entry.percentage}%\n`;
+    });
+    
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `todo_history_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+        // ==========================================
+        // CRUD OPERATIONS
+        // ==========================================
+        function addNewTask() {
+            const text = taskInput.value.trim();
+            if (!text) { alert('Tugas tidak boleh kosong!'); return; }
+            const newTask = { id: Date.now(), text: text, completed: false };
+            tasks.push(newTask);
+            saveTasksToStorage();
+            taskInput.value = '';
+            taskInput.focus();
+            renderTasks();
+        }
+
+        function toggleTaskComplete(taskId) {
+            const task = tasks.find(t => t.id === taskId);
+            if (task) {
+                task.completed = !task.completed;
+                saveTasksToStorage();
+                renderTasks();
+            }
+        }
+
+        function deleteTask(taskId) {
+            tasks = tasks.filter(t => t.id !== taskId);
+            saveTasksToStorage();
+            renderTasks();
+        }
+
+        function clearCompletedTasks() {
+            const hasCompleted = tasks.some(t => t.completed);
+            if (!hasCompleted) { alert('Tidak ada tugas yang sudah selesai.'); return; }
+            if (confirm('Hapus semua tugas yang sudah selesai dari daftar?')) {
+                tasks = tasks.filter(t => !t.completed);
+                saveTasksToStorage();
+                if (currentFilter === 'completed') setCurrentFilter('all');
+                else renderTasks();
+            }
+        }
+
+        function setCurrentFilter(filter) {
+            currentFilter = filter;
+            saveTodayProgressToHistory();
+            renderTasks();
+        }
+
+        // ==========================================
+        // EVENT LISTENERS
+        // ==========================================
+        addBtn.addEventListener('click', addNewTask);
+        taskInput.addEventListener('keypress', e => { if (e.key === 'Enter') addNewTask(); });
+
+        taskList.addEventListener('click', e => {
+            const target = e.target;
+            if (target.classList.contains('task-checkbox')) {
+                toggleTaskComplete(Number(target.dataset.id));
+            }
+            if (target.classList.contains('delete-btn')) {
+                deleteTask(Number(target.dataset.id));
+            }
+        });
+
+        filterAllBtn.addEventListener('click', () => setCurrentFilter('all'));
+        filterActiveBtn.addEventListener('click', () => setCurrentFilter('active'));
+        filterCompletedBtn.addEventListener('click', () => setCurrentFilter('completed'));
+        clearCompletedBtn.addEventListener('click', clearCompletedTasks);
+
+        // ==========================================
+        // INISIALISASI APLIKASI
+        // ==========================================
+        function initApp() {
+            loadTasksFromStorage();       // 1. Ambil data tugas
+            checkAndPerformDailyReset();   // 2. Cek hari & reset centang jika perlu (INI INTINYA)
+            renderTasks();                // 3. Tampilkan
+            taskInput.focus();
+        }
+
+        initApp();
+
+        // Debug info: Bisa reset manual lewat console jika diperlukan
+        window.debugReset = function() {
+            localStorage.removeItem(LAST_DATE_KEY);
+            location.reload();
+        };
+    })();
+</script>
+</body>
+</html>
